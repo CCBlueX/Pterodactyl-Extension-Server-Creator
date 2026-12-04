@@ -30,6 +30,14 @@ Let users create their own servers within a quota, and duplicate servers in one 
 - **Safe placement**: new servers only go to nodes with room, in the locations you choose.
 - **Duplicate**: copy any server from its admin page, optionally with all its files.
 
+![Guided Minecraft setup](docs/screenshots/minecraft.png)
+
+![World settings](docs/screenshots/world.png)
+
+![Modpacks](docs/screenshots/modpacks.png)
+
+![Ready to join](docs/screenshots/ready.png)
+
 ![Resources page](docs/screenshots/resources.png)
 
 ![Admin games and quotas](docs/screenshots/admin.png)
