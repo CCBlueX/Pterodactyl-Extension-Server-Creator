@@ -61,7 +61,7 @@ final class AdminController
         $catalog = Arr::pull($data, 'catalog_id');
         $data['egg_id'] ??= $this->panel->importCatalogEgg($catalog)->id;
 
-        Game::query()->create($data);
+        Game::query()->create($data + ['sort' => (int) Game::query()->max('sort') + 1]);
 
         return $this->index();
     }
@@ -69,6 +69,17 @@ final class AdminController
     public function updateGame(Request $request, int $id): JsonResponse
     {
         Game::query()->findOrFail($id)->update($this->validatedGame($request));
+
+        return $this->index();
+    }
+
+    public function orderGames(Request $request): JsonResponse
+    {
+        $ids = $request->validate(['games' => ['required', 'array'], 'games.*' => ['integer', 'distinct']])['games'];
+
+        foreach (array_values($ids) as $sort => $id) {
+            Game::query()->whereKey($id)->update(['sort' => $sort]);
+        }
 
         return $this->index();
     }
@@ -207,7 +218,6 @@ final class AdminController
                     $fail('Enter ports and ranges like 25565-25600, 27015.');
                 }
             }],
-            'sort' => ['integer', 'min:-1000', 'max:1000'],
             'enabled' => ['boolean'],
             ...($importable ? ['catalog_id' => ['nullable', 'string', Rule::in(array_keys(PopularGames::GAMES))]] : []),
         ]);
@@ -216,7 +226,7 @@ final class AdminController
             $data['port_range'] = Ports::format(Ports::ranges((string) $data['port_range']) ?? []) ?: null;
         }
 
-        return $data + ['sort' => 0, 'enabled' => true, 'ports' => 1, 'port_variables' => []];
+        return $data + ['enabled' => true, 'ports' => 1, 'port_variables' => []];
     }
 
     /** @return array<string, int> */

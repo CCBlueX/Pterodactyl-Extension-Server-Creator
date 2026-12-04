@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Dialog, PageContentBlock, PanelLink, Select, ServerError, Spinner, TitledGreyBox, httpErrorToHuman, toast, usePanelNavigate } from '@pterodactyl/sdk';
-import { deleteGame, getAdmin, keys, saveDefaultQuota, saveGame, saveLocations, type Admin, type Game, type GameInput, type Limits, type PopularGame } from '../api';
+import { deleteGame, getAdmin, keys, orderGames, saveDefaultQuota, saveGame, saveLocations, type Admin, type Game, type GameInput, type Limits, type PopularGame } from '../api';
 import Artwork from '../components/Artwork';
 import GameDialog from '../components/GameDialog';
 import QuotaFields from '../components/QuotaFields';
+import SortableGrid from '../components/SortableGrid';
 import UserSelect from '../components/UserSelect';
 import { formatCpu, formatMiB } from '../lib/resources';
 
@@ -29,6 +30,12 @@ export default function AdminScreen() {
 
     const saving = useMutation({ mutationFn: (input: GameInput) => saveGame(input, editing && editing !== 'new' && 'id' in editing ? editing.id : undefined), onSuccess: (result) => (update(result), setEditing(null)), onError });
     const removal = useMutation({ mutationFn: (id: number) => deleteGame(id), onSuccess: (result) => (update(result), setRemoving(null)), onError });
+    const ordering = useMutation({
+        mutationFn: (order: number[]) => orderGames(order),
+        onMutate: (order) => queryClient.setQueryData<Admin>(keys.admin, (current) => current && { ...current, games: order.flatMap((id) => current.games.filter((game) => game.id === id)) }),
+        onSuccess: update,
+        onError: (error) => (onError(error), data.refetch()),
+    });
     const quotaSaving = useMutation({ mutationFn: () => saveDefaultQuota(quota!), onSuccess: (result) => (update(result), toast.success('Default quota saved.')), onError });
     const locationSaving = useMutation({ mutationFn: () => saveLocations(locations), onSuccess: (result) => (update(result), toast.success('Locations saved.')), onError });
 
@@ -54,29 +61,42 @@ export default function AdminScreen() {
                     {data.data.games.length === 0 ? (
                         <p className='srvc:py-8 srvc:text-center srvc:text-sm srvc:text-muted-foreground'>No games yet. Add one so users have something to pick.</p>
                     ) : (
-                        <div className='srvc:grid srvc:grid-cols-1 srvc:gap-4 srvc:sm:grid-cols-2 srvc:lg:grid-cols-4'>
-                            {data.data.games.map((game) => (
-                                <div key={game.id} className={`srvc:flex srvc:flex-col srvc:gap-3 srvc:rounded-sm srvc:bg-card srvc:p-3 ${game.enabled ? '' : 'srvc:opacity-60'}`}>
-                                    <Artwork src={game.artwork} name={game.name} />
-                                    <div className='srvc:min-w-0 srvc:flex-1'>
-                                        <p className='srvc:truncate srvc:font-medium srvc:text-foreground'>{game.name}</p>
-                                        <p className='srvc:truncate srvc:text-xs srvc:text-muted-foreground'>
-                                            {game.enabled ? game.egg : `Hidden · ${game.egg}`}
-                                        </p>
-                                        <p className='srvc:mt-1 srvc:text-xs srvc:text-muted-foreground'>
-                                            {formatMiB(game.memory_min)}–{formatMiB(game.memory_max)} memory · {formatMiB(game.disk_min)}–{formatMiB(game.disk_max)} disk · {formatCpu(game.cpu_min)}–{formatCpu(game.cpu_max)}
-                                        </p>
-                                    </div>
-                                    <div className='srvc:flex srvc:justify-end srvc:gap-2'>
-                                        <Button.Text size='xsmall' onClick={() => setEditing(game)}>
-                                            Edit
-                                        </Button.Text>
-                                        <Button.Danger size='xsmall' onClick={() => setRemoving(game)}>
-                                            Delete
-                                        </Button.Danger>
-                                    </div>
-                                </div>
-                            ))}
+                        <div className='srvc:grid srvc:gap-2'>
+                            {data.data.games.length > 1 && <p className='srvc:text-xs srvc:text-muted-foreground'>Users see the games in this order. Drag a game, or focus it and press Alt with an arrow key.</p>}
+                            <SortableGrid
+                                items={data.data.games}
+                                keyOf={(game) => String(game.id)}
+                                label={(game) => game.name}
+                                className='srvc:grid srvc:grid-cols-1 srvc:gap-4 srvc:sm:grid-cols-2 srvc:lg:grid-cols-4'
+                                itemClassName={(game) => `srvc:flex srvc:flex-col srvc:gap-3 srvc:rounded-sm srvc:bg-card srvc:p-3 ${game.enabled ? '' : 'srvc:opacity-60'}`}
+                                onMove={(order) => ordering.mutate(order.map(Number))}
+                            >
+                                {(game, grip) => (
+                                    <>
+                                        <Artwork src={game.artwork} name={game.name} />
+                                        <div className='srvc:min-w-0 srvc:flex-1'>
+                                            <p className='srvc:truncate srvc:font-medium srvc:text-foreground'>{game.name}</p>
+                                            <p className='srvc:truncate srvc:text-xs srvc:text-muted-foreground'>
+                                                {game.enabled ? game.egg : `Hidden · ${game.egg}`}
+                                            </p>
+                                            <p className='srvc:mt-1 srvc:text-xs srvc:text-muted-foreground'>
+                                                {formatMiB(game.memory_min)}–{formatMiB(game.memory_max)} memory · {formatMiB(game.disk_min)}–{formatMiB(game.disk_max)} disk · {formatCpu(game.cpu_min)}–{formatCpu(game.cpu_max)}
+                                            </p>
+                                        </div>
+                                        <div className='srvc:flex srvc:items-center srvc:justify-between srvc:gap-2'>
+                                            {grip}
+                                            <div className='srvc:flex srvc:gap-2'>
+                                                <Button.Text size='xsmall' onClick={() => setEditing(game)}>
+                                                    Edit
+                                                </Button.Text>
+                                                <Button.Danger size='xsmall' onClick={() => setRemoving(game)}>
+                                                    Delete
+                                                </Button.Danger>
+                                            </div>
+                                        </div>
+                                    </>
+                                )}
+                            </SortableGrid>
                         </div>
                     )}
 

@@ -38,7 +38,6 @@ function blank(eggs: Admin['eggs']): GameInput {
         steam_app_id: null,
         docker_image: null,
         enabled: true,
-        sort: 0,
         memory_min: 1024,
         memory_max: 4096,
         disk_min: 5120,

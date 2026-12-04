@@ -40,14 +40,14 @@ export interface Game {
     variables?: Variable[];
 }
 
-export type GameInput = Omit<Game, 'id' | 'egg' | 'egg_id' | 'artwork' | 'variables'> & {
+export type GameInput = Omit<Game, 'id' | 'egg' | 'egg_id' | 'artwork' | 'variables' | 'sort'> & {
     /** Null when the egg is imported from the catalog on save. */
     egg_id: number | null;
     catalog_id?: string | null;
 };
 
 /** Ready-made settings for a game, with the installed egg it would use. */
-export type PopularGame = Omit<GameInput, 'image' | 'docker_image' | 'enabled' | 'sort' | 'databases' | 'backups' | 'allocations' | 'port_range'> & {
+export type PopularGame = Omit<GameInput, 'image' | 'docker_image' | 'enabled' | 'databases' | 'backups' | 'allocations' | 'port_range'> & {
     catalog_id: string;
     catalog_egg: string;
     artwork: string | null;
@@ -149,6 +149,7 @@ export const deleteServer = async (id: string, name: string) => http.delete(serv
 
 export const getAdmin = async () => (await http.get<Admin>(admin)).data;
 export const saveGame = async (game: GameInput, id?: number) => (id ? await http.put<Admin>(`${admin}/games/${id}`, game) : await http.post<Admin>(`${admin}/games`, game)).data;
+export const orderGames = async (games: number[]) => (await http.put<Admin>(`${admin}/games/order`, { games })).data;
 export const deleteGame = async (id: number) => (await http.delete<Admin>(`${admin}/games/${id}`)).data;
 export const saveDefaultQuota = async (limits: Limits) => (await http.put<Admin>(`${admin}/quota`, limits)).data;
 export const saveLocations = async (locations: number[]) => (await http.put<Admin>(`${admin}/locations`, { locations })).data;

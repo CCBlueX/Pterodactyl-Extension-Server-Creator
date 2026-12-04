@@ -7,6 +7,7 @@ use ServerCreator\Http\Controllers\AdminController;
 
 Route::get('/', [AdminController::class, 'index']);
 Route::post('/games', [AdminController::class, 'storeGame']);
+Route::put('/games/order', [AdminController::class, 'orderGames']);
 Route::put('/games/{id}', [AdminController::class, 'updateGame'])->whereNumber('id');
 Route::delete('/games/{id}', [AdminController::class, 'destroyGame'])->whereNumber('id');
 Route::put('/quota', [AdminController::class, 'updateQuota']);
