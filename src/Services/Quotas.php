@@ -10,13 +10,21 @@ use ServerCreator\Models\OwnedServer;
 use ServerCreator\Models\QuotaLimit;
 use ServerCreator\Support\Quota;
 
-final class Quotas
+final readonly class Quotas
 {
+    public function __construct(private Roles $roles) {}
+
     public function for(User $user): Quota
     {
-        $row = QuotaLimit::query()->where('user_id', $user->id)->first() ?? QuotaLimit::query()->whereNull('user_id')->first();
+        $own = QuotaLimit::query()->where('user_id', $user->id)->first();
 
-        return new Quota($row?->limits() ?? array_fill_keys(Quota::RESOURCES, 0));
+        if ($own !== null) {
+            return new Quota($own->limits());
+        }
+
+        $default = new Quota(QuotaLimit::query()->whereNull('user_id')->first()?->limits() ?? array_fill_keys(Quota::RESOURCES, 0));
+
+        return $default->raisedBy(...$this->roles->limits($user));
     }
 
     /**

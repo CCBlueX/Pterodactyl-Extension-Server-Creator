@@ -24,7 +24,7 @@ final readonly class ServerManager
 {
     private const array NAMES = ['servers' => 'servers', 'memory' => 'memory', 'disk' => 'disk space', 'cpu' => 'CPU', 'databases' => 'databases', 'backups' => 'backups', 'allocations' => 'ports'];
 
-    public function __construct(private Panel $panel, private Quotas $quotas) {}
+    public function __construct(private Panel $panel, private Quotas $quotas, private Webhook $webhook) {}
 
     /** @param array{name: string, memory: int, disk: int, cpu: int, environment: array<string, string>} $input */
     public function create(User $user, Game $game, array $input): Server
@@ -70,6 +70,7 @@ final readonly class ServerManager
             }
 
             OwnedServer::query()->create(['server_id' => $server->id, 'user_id' => $user->id, 'game_id' => $game->id]);
+            $this->webhook->created($user, $server, $game->name);
 
             return $server;
         });
@@ -87,7 +88,11 @@ final readonly class ServerManager
             throw new CreatorException('The node this server runs on has no room for that much.');
         }
 
-        return $this->panel->resize($server, $memory, $disk, $cpu);
+        $previous = Webhook::resources($server);
+        $server = $this->panel->resize($server, $memory, $disk, $cpu);
+        $this->webhook->resized($user, $server, $owned->game?->name, $previous);
+
+        return $server;
     }
 
     /**
@@ -123,6 +128,7 @@ final readonly class ServerManager
             }
 
             $previous = $owned->game?->name;
+            $before = Webhook::resources($server);
             // Bound first, so the egg change keeps this game instead of picking one by egg.
             $owned->update(['game_id' => $game->id]);
 
@@ -138,6 +144,7 @@ final readonly class ServerManager
 
             $server = $this->fitPorts($this->panel->resize($server, $input['memory'], $input['disk'], $input['cpu'], $limits), $game);
             $this->panel->log('server:startup.edit', $server, ['variable' => 'Game', 'old' => $previous, 'new' => $game->name]);
+            $this->webhook->switched($user, $server, $previous, $game->name, $before);
 
             if ($input['reinstall']) {
                 $this->panel->reinstall($server);
@@ -172,8 +179,9 @@ final readonly class ServerManager
 
     public function delete(User $user, Server $server): void
     {
-        $this->owned($user, $server);
+        $owned = $this->owned($user, $server);
         $this->panel->delete($server);
+        $this->webhook->deleted($user, $server, $owned->game?->name);
     }
 
     public function owned(User $user, Server $server): OwnedServer

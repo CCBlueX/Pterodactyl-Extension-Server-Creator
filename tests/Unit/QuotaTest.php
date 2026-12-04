@@ -26,4 +26,17 @@ final class QuotaTest extends TestCase
         $this->assertSame(['memory', 'disk', 'cpu'], array_keys(Quota::SMALLEST));
         $this->assertGreaterThan(0, min(Quota::SMALLEST));
     }
+
+    public function test_roles_raise_each_limit_but_never_lower_it(): void
+    {
+        $default = new Quota(['servers' => 1, 'memory' => 2048, 'disk' => 10240, 'cpu' => 100, 'databases' => 0, 'backups' => 1, 'allocations' => 0]);
+        $booster = ['servers' => 2, 'memory' => 1024, 'disk' => 10240, 'cpu' => 200, 'databases' => 0, 'backups' => 0, 'allocations' => 0];
+        $staff = ['servers' => 0, 'memory' => 8192, 'disk' => 0, 'cpu' => 0, 'databases' => 2, 'backups' => 0, 'allocations' => 1];
+
+        $this->assertSame(
+            ['servers' => 2, 'memory' => 8192, 'disk' => 10240, 'cpu' => 200, 'databases' => 2, 'backups' => 1, 'allocations' => 1],
+            $default->raisedBy($booster, $staff)->limits,
+        );
+        $this->assertSame($default->limits, $default->raisedBy()->limits);
+    }
 }

@@ -17,6 +17,20 @@ final readonly class Quota
     /** @param array<string, int> $limits */
     public function __construct(public array $limits) {}
 
+    /** @param array<string, int> ...$others */
+    public function raisedBy(array ...$others): self
+    {
+        $limits = $this->limits;
+
+        foreach ($others as $other) {
+            foreach (self::RESOURCES as $resource) {
+                $limits[$resource] = max($limits[$resource] ?? 0, $other[$resource] ?? 0);
+            }
+        }
+
+        return new self($limits);
+    }
+
     /**
      * @param  array<string, int>  $used
      * @return array<string, int>

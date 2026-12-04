@@ -1,9 +1,11 @@
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Input, Label, PageContentBlock, Spinner, TitledGreyBox, httpErrorToHuman, toast, usePanelNavigate } from '@pterodactyl/sdk';
-import { createServer, getOverview, keys, type Game, type Limits } from '../api';
+import { createServer, getOverview, keys, type Game, type Limits, type SubdomainInput } from '../api';
 import Artwork from '../components/Artwork';
+import DiscordLink from '../components/DiscordLink';
 import ResourceSlider from '../components/ResourceSlider';
+import SubdomainField from '../components/SubdomainField';
 import { remainingText } from '../lib/format';
 import { SIZED, range, shortfall } from '../lib/games';
 import { formatSize, type Sized } from '../lib/resources';
@@ -16,12 +18,14 @@ export default function CreateScreen() {
     const [name, setName] = useState('');
     const [sizes, setSizes] = useState<Record<Sized, number>>({ memory: 0, disk: 0, cpu: 0 });
     const [environment, setEnvironment] = useState<Record<string, string>>({});
+    const [subdomain, setSubdomain] = useState<SubdomainInput | null>(null);
     const setup = useRef<HTMLElement>(null);
 
     const creation = useMutation({
-        mutationFn: () => createServer({ game: game!.id, name: name.trim(), ...sizes, environment }),
-        onSuccess: ({ identifier }) => {
-            toast.success('Server created. It is being installed now.');
+        mutationFn: () => createServer({ game: game!.id, name: name.trim(), ...sizes, environment, ...(subdomain && { subdomain }) }),
+        onSuccess: ({ identifier, hostname, subdomain_error }) => {
+            toast.success(hostname ? `Server created at ${hostname}. It is being installed now.` : 'Server created. It is being installed now.');
+            subdomain_error && toast.warning(`Server created, but the subdomain failed: ${subdomain_error.replace(/\.$/, '')}. You can add one on the server's Subdomains page.`);
             queryClient.invalidateQueries({ queryKey: keys.overview });
             navigate({ to: '/server/$id', params: { id: identifier } });
         },
@@ -33,6 +37,7 @@ export default function CreateScreen() {
         setName((current) => (current === '' || current === game?.name ? picked.name : current));
         setSizes({ memory: range(picked, remaining, 'memory').min, disk: range(picked, remaining, 'disk').min, cpu: range(picked, remaining, 'cpu').min });
         setEnvironment(Object.fromEntries((picked.variables ?? []).map((variable) => [variable.key, variable.default])));
+        setSubdomain(null);
         // On phones the setup step starts below the game list, so bring it into view.
         requestAnimationFrame(() => {
             const top = setup.current?.getBoundingClientRect().top;
@@ -49,13 +54,14 @@ export default function CreateScreen() {
     }
 
     const { remaining, limits } = overview.data.quota;
-    const valid = game !== null && name.trim() !== '' && SIZED.every(({ key }) => sizes[key] >= range(game, remaining, key).min && sizes[key] <= range(game, remaining, key).max);
+    const valid = game !== null && name.trim() !== '' && subdomain?.name?.trim() !== '' && SIZED.every(({ key }) => sizes[key] >= range(game, remaining, key).min && sizes[key] <= range(game, remaining, key).max);
 
     return (
         <PageContentBlock title='Create server'>
             <header className='srvc:mb-6'>
                 <h1 className='srvc:font-header srvc:text-2xl srvc:font-semibold srvc:text-foreground'>Create a server</h1>
                 <p className='srvc:mt-1 srvc:text-sm srvc:leading-relaxed srvc:text-foreground/70'>{remainingText(remaining)}</p>
+                <DiscordLink className='srvc:mt-3' />
             </header>
 
             {overview.data.games.length === 0 || remaining.servers < 1 ? (
@@ -105,6 +111,7 @@ export default function CreateScreen() {
                                             <Label htmlFor='srvc-name'>Name</Label>
                                             <Input id='srvc-name' maxLength={191} value={name} onChange={(event) => setName(event.currentTarget.value)} />
                                         </div>
+                                        {game.domains?.length ? <SubdomainField domains={game.domains} value={subdomain} onChange={setSubdomain} /> : null}
                                         {SIZED.map(({ key, label }) => {
                                             const { min, max } = range(game, remaining, key);
 

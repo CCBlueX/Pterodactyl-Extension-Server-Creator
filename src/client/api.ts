@@ -38,6 +38,19 @@ export interface Game {
     /** Ports and ranges new servers get their ports from, such as `25565-25600`; null for any port. */
     port_range: string | null;
     variables?: Variable[];
+    domains?: Domain[];
+}
+
+export interface Domain {
+    id: number;
+    name: string;
+    automatic: boolean;
+    max_length: number;
+}
+
+export interface SubdomainInput {
+    domain: number;
+    name: string | null;
 }
 
 export type GameInput = Omit<Game, 'id' | 'egg' | 'egg_id' | 'artwork' | 'variables' | 'sort'> & {
@@ -63,6 +76,7 @@ export interface Overview {
     quota: QuotaSummary;
     games: Game[];
     servers: { identifier: string; name: string; game: string | null }[];
+    discord?: { enabled: boolean; linked: { username: string } | null };
 }
 
 export interface CreateInput {
@@ -72,6 +86,7 @@ export interface CreateInput {
     disk: number;
     cpu: number;
     environment: Record<string, string>;
+    subdomain?: SubdomainInput;
 }
 
 export interface OwnedServer {
@@ -137,10 +152,11 @@ export const keys = {
     users: (query: string) => ['server-creator', 'users', query] as const,
     steam: (term: string) => ['server-creator', 'steam', term] as const,
     copies: (id: number) => ['server-creator', 'copies', id] as const,
+    discordRoles: ['server-creator', 'discord-roles'] as const,
 };
 
 export const getOverview = async () => (await http.get<Overview>(client)).data;
-export const createServer = async (input: CreateInput) => (await http.post<{ identifier: string }>(`${client}/servers`, input)).data;
+export const createServer = async (input: CreateInput) => (await http.post<{ identifier: string; hostname?: string; subdomain_error?: string }>(`${client}/servers`, input)).data;
 
 export const getOwnedServer = async (id: string) => (await http.get<OwnedServer>(server(id))).data;
 export const resizeServer = async (id: string, resources: { memory: number; disk: number; cpu: number }) => (await http.put<OwnedServer>(server(id), resources)).data;
@@ -160,3 +176,15 @@ export const resetUserQuota = async (id: number) => (await http.delete<AdminUser
 export const searchSteam = async (term: string) => (await http.get<{ results: { id: number; name: string; image: string }[] }>(`${admin}/steam`, { params: { term } })).data.results;
 export const duplicateServer = async (id: number, input: { name: string; owner: number; files: boolean }) => (await http.post<{ id: number; identifier: string }>(`${admin}/servers/${id}/duplicate`, input)).data;
 export const getCopies = async (id: number) => (await http.get<{ copies: Copy[] }>(`${admin}/servers/${id}/copies`)).data.copies;
+
+export interface DiscordRoles {
+    configured: boolean;
+    roles: { id: string; name: string }[];
+    quotas: { role_id: string; name: string; limits: Limits }[];
+    error: string | null;
+}
+
+export const unlinkDiscord = async () => http.delete(`${client}/discord`);
+export const getDiscordRoles = async () => (await http.get<DiscordRoles>(`${admin}/discord/roles`)).data;
+export const saveRoleQuota = async (id: string, limits: Limits) => (await http.put<DiscordRoles>(`${admin}/discord/roles/${id}`, limits)).data;
+export const deleteRoleQuota = async (id: string) => (await http.delete<DiscordRoles>(`${admin}/discord/roles/${id}`)).data;

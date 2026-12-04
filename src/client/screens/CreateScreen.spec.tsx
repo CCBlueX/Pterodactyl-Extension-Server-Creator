@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { createExtensionTestHost } from '@pterodactyl/sdk/testing';
 import * as api from '../api';
 import CreateScreen from './CreateScreen';
@@ -98,5 +98,25 @@ test('explains when the quota is used up', async () => {
 
     expect(await screen.findByText('You have used all of your servers.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Paper/ })).toBeNull();
+    host.dispose();
+});
+
+test('sends the subdomain picked for the game', async () => {
+    const domains = [{ id: 7, name: 'serv.example.com', automatic: false, max_length: 63 }];
+    vi.mocked(api.getOverview).mockResolvedValue({ quota: { limits: limits(2, 6144), used: limits(0, 0), remaining: limits(2, 3072) }, games: [{ ...game(1, 'Paper', 1024), domains }], servers: [] });
+    vi.mocked(api.createServer).mockResolvedValue({ identifier: 'abcd1234', hostname: 'survival.serv.example.com' });
+    const host = renderScreen();
+
+    fireEvent.click(await screen.findByRole('button', { name: /Paper/ }));
+    const field = document.getElementById('srvc-subdomain')!.closest('[role="group"]') as HTMLElement;
+    fireEvent.click(within(field).getByRole('button', { name: 'Open popup' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'serv.example.com' }));
+
+    expect(screen.getByText('.serv.example.com')).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Create server' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('Subdomain name'), { target: { value: 'survival' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Create server' }));
+    await vi.waitFor(() => expect(api.createServer).toHaveBeenCalledWith(expect.objectContaining({ game: 1, subdomain: { domain: 7, name: 'survival' } })));
     host.dispose();
 });

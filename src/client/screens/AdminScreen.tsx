@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Dialog, PageContentBlock, PanelLink, Select, ServerError, Spinner, TitledGreyBox, httpErrorToHuman, toast, usePanelNavigate } from '@pterodactyl/sdk';
 import { deleteGame, getAdmin, keys, orderGames, saveDefaultQuota, saveGame, saveLocations, type Admin, type Game, type GameInput, type Limits, type PopularGame } from '../api';
 import Artwork from '../components/Artwork';
+import DiscordRoles from '../components/DiscordRoles';
 import GameDialog from '../components/GameDialog';
 import QuotaFields from '../components/QuotaFields';
 import SortableGrid from '../components/SortableGrid';
@@ -162,6 +163,7 @@ export default function AdminScreen() {
                                     </Button>
                                 </div>
                             </TitledGreyBox>
+                            <DiscordRoles />
                         </div>
                     </div>
                 </div>
