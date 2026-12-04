@@ -39,6 +39,85 @@ export interface Game {
     port_range: string | null;
     variables?: Variable[];
     domains?: Domain[];
+    minecraft?: MinecraftSettings | null;
+    automations?: Schedule[];
+    groups?: number[];
+}
+
+export interface MinecraftSettings {
+    enabled: boolean;
+    software: string[];
+    modpacks: boolean;
+}
+
+export type OfferedGame = Omit<Game, 'minecraft'> & {
+    minecraft?: { software: boolean; modpacks: boolean; op: boolean } | null;
+};
+
+export interface MinecraftSoftware {
+    type: string;
+    name: string;
+    icon: string;
+    category: 'plugins' | 'mods' | 'vanilla' | 'proxy';
+    featured: boolean;
+    description: string | null;
+}
+
+export interface SoftwareVersion {
+    id: string;
+    java: number | null;
+    supported: boolean;
+    latest: boolean;
+}
+
+export interface Modpack {
+    id: string;
+    name: string;
+    description: string;
+    icon: string | null;
+    downloads: number;
+    url: string | null;
+}
+
+export interface ModpackSearch {
+    sources: string[];
+    source: string;
+    total: number;
+    projects: Modpack[];
+}
+
+export interface ModpackVersion {
+    id: string;
+    name: string;
+    minecraft: string[];
+    loaders: string[];
+    date: string | null;
+}
+
+export interface MinecraftWorld {
+    difficulty: 'peaceful' | 'easy' | 'normal' | 'hard';
+    gamemode: 'survival' | 'creative' | 'adventure' | 'spectator';
+    max_players: number;
+    motd: string;
+    whitelist: boolean;
+    hardcore: boolean;
+    seed: string;
+    level_type: 'minecraft:normal' | 'minecraft:flat' | 'minecraft:large_biomes' | 'minecraft:amplified';
+}
+
+export interface MinecraftInput {
+    software?: { type: string; version: string };
+    modpack?: { source: string; project: string; version: string };
+    world: MinecraftWorld;
+    player: string | null;
+    eula: true;
+}
+
+export interface Setup {
+    step: 'waiting' | 'installing' | 'configuring' | 'starting' | 'done' | 'failed';
+    percent: number;
+    message: string;
+    error: string | null;
 }
 
 export interface Domain {
@@ -74,7 +153,7 @@ export interface QuotaSummary {
 
 export interface Overview {
     quota: QuotaSummary;
-    games: Game[];
+    games: OfferedGame[];
     servers: { identifier: string; name: string; game: string | null }[];
     discord?: { enabled: boolean; linked: { username: string } | null };
 }
@@ -87,6 +166,7 @@ export interface CreateInput {
     cpu: number;
     environment: Record<string, string>;
     subdomain?: SubdomainInput;
+    minecraft?: MinecraftInput;
 }
 
 export interface OwnedServer {
@@ -123,6 +203,8 @@ export interface Admin {
     quota: Limits;
     users: { id: number; username: string; email: string; limits: Limits }[];
     locations: { all: { id: number; short: string; long: string | null }[]; selected: number[] };
+    minecraft?: { software: MinecraftSoftware[] } | null;
+    defaults: { automations: boolean; groups: { id: number; name: string }[] | null };
 }
 
 export interface AdminUser {
@@ -153,6 +235,7 @@ export const keys = {
     steam: (term: string) => ['server-creator', 'steam', term] as const,
     copies: (id: number) => ['server-creator', 'copies', id] as const,
     discordRoles: ['server-creator', 'discord-roles'] as const,
+    scheduleServers: (query: string) => ['server-creator', 'schedule-servers', query] as const,
 };
 
 export const getOverview = async () => (await http.get<Overview>(client)).data;
@@ -188,3 +271,28 @@ export const unlinkDiscord = async () => http.delete(`${client}/discord`);
 export const getDiscordRoles = async () => (await http.get<DiscordRoles>(`${admin}/discord/roles`)).data;
 export const saveRoleQuota = async (id: string, limits: Limits) => (await http.put<DiscordRoles>(`${admin}/discord/roles/${id}`, limits)).data;
 export const deleteRoleQuota = async (id: string) => (await http.delete<DiscordRoles>(`${admin}/discord/roles/${id}`)).data;
+
+export interface Schedule {
+    name: string;
+    enabled: boolean;
+    skip_offline: boolean;
+    trigger: Record<string, unknown>;
+    steps: unknown[];
+}
+
+export const searchScheduleServers = async (query: string) =>
+    (await http.get<{ servers: { id: number; name: string; automations: Schedule[] }[] }>(`${admin}/automations`, { params: { query } })).data.servers;
+
+export const minecraftKeys = {
+    software: (game: number, type = '') => ['server-creator', 'minecraft', game, 'software', type] as const,
+    modpacks: (game: number, source: string, query: string, page: number) => ['server-creator', 'minecraft', game, 'modpacks', source, query, page] as const,
+    modpack: (game: number, source: string, project: string) => ['server-creator', 'minecraft', game, 'modpack', source, project] as const,
+    setup: (id: string) => ['server-creator', 'setup', id] as const,
+};
+
+export const getSoftware = async (game: number) => (await http.get<{ software: MinecraftSoftware[] }>(`${client}/games/${game}/software`)).data.software;
+export const getSoftwareVersions = async (game: number, type: string) => (await http.get<{ versions: SoftwareVersion[] }>(`${client}/games/${game}/software/${encodeURIComponent(type)}`)).data.versions;
+export const searchModpacks = async (game: number, params: { query: string; source: string; page: number }) => (await http.get<ModpackSearch>(`${client}/games/${game}/modpacks`, { params })).data;
+export const getModpackVersions = async (game: number, source: string, project: string) =>
+    (await http.get<{ versions: ModpackVersion[] }>(`${client}/games/${game}/modpacks/${encodeURIComponent(source)}/${encodeURIComponent(project)}`)).data.versions;
+export const getSetup = async (id: string) => (await http.get<{ setup: Setup | null }>(`${server(id)}/setup`)).data.setup;

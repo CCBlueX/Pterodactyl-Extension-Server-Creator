@@ -6,6 +6,7 @@ namespace ServerCreator\Http;
 
 use Pterodactyl\Models\EggVariable;
 use ServerCreator\Models\Game;
+use ServerCreator\Services\MinecraftToolkit;
 
 final class Presenter
 {
@@ -26,6 +27,7 @@ final class Presenter
             'sort' => $game->sort,
             'port_variables' => $game->port_variables ?? [],
             'port_range' => $game->port_range,
+            'minecraft' => $game->minecraft,
         ] + $game->only(['memory_min', 'memory_max', 'disk_min', 'disk_max', 'cpu_min', 'cpu_max', 'databases', 'backups', 'allocations', 'ports']);
 
         if ($withVariables) {
@@ -46,5 +48,11 @@ final class Presenter
         }
 
         return $data;
+    }
+
+    /** @return array{software: bool, modpacks: bool, op: bool}|null */
+    public static function guided(Game $game): ?array
+    {
+        return $game->isGuided() ? ['software' => true, 'modpacks' => (bool) ($game->minecraft['modpacks'] ?? false), 'op' => app(MinecraftToolkit::class)->available()] : null;
     }
 }

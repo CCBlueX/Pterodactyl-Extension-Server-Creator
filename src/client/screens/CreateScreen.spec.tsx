@@ -4,7 +4,7 @@ import { createExtensionTestHost } from '@pterodactyl/sdk/testing';
 import * as api from '../api';
 import CreateScreen from './CreateScreen';
 
-const game = (id: number, name: string, memory_min: number, cpu_max = 200): api.Game => ({
+const game = (id: number, name: string, memory_min: number, cpu_max = 200): api.OfferedGame => ({
     id,
     egg_id: id,
     egg: 'Egg',

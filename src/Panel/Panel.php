@@ -9,12 +9,17 @@ use Pterodactyl\Contracts\Backups\DeletesBackups;
 use Pterodactyl\Contracts\Backups\InitiatesBackups;
 use Pterodactyl\Contracts\Backups\RestoresBackups;
 use Pterodactyl\Contracts\Eggs\ImportsCatalogEggs;
+use Pterodactyl\Contracts\Files\ListsDirectories;
+use Pterodactyl\Contracts\Files\ReadsFileContents;
+use Pterodactyl\Contracts\Files\WritesFileContents;
 use Pterodactyl\Contracts\Servers\ChangesServerEgg;
 use Pterodactyl\Contracts\Servers\CreatesServers;
 use Pterodactyl\Contracts\Servers\DeletesServers;
 use Pterodactyl\Contracts\Servers\ReinstallsServers;
+use Pterodactyl\Contracts\Servers\SendsServerPower;
 use Pterodactyl\Contracts\Servers\UpdatesServerBuild;
 use Pterodactyl\Contracts\Servers\UpdatesServerDockerImage;
+use Pterodactyl\Contracts\Servers\UpdatesServerStartup;
 use Pterodactyl\Contracts\Servers\UpdatesServerVariable;
 use Pterodactyl\Exceptions\Http\Connection\DaemonConnectionException;
 use Pterodactyl\Exceptions\Service\Deployment\NoViableAllocationException;
@@ -50,6 +55,11 @@ final readonly class Panel
         private UpdatesServerDockerImage $images,
         private UpdatesServerVariable $variables,
         private ReinstallsServers $reinstaller,
+        private ReadsFileContents $reader,
+        private WritesFileContents $writer,
+        private ListsDirectories $lister,
+        private SendsServerPower $power,
+        private UpdatesServerStartup $startup,
     ) {}
 
     /**
@@ -65,9 +75,14 @@ final readonly class Panel
             ->filter(static fn ($variable): bool => $variable->value !== null)
             ->mapWithKeys(static fn ($variable): array => [$variable->key => (string) $variable->value]);
 
+        return collect($this->defaults($egg))->merge($validated)->all();
+    }
+
+    /** @return array<string, string> */
+    public function defaults(Egg $egg): array
+    {
         return $egg->variables()->get()
             ->mapWithKeys(static fn ($variable): array => [$variable->env_variable => (string) ($variable->default_value ?? '')])
-            ->merge($validated)
             ->all();
     }
 
@@ -278,5 +293,25 @@ final readonly class Panel
     public function eggs(): Collection
     {
         return Egg::query()->orderBy('name')->get(['id', 'name', 'docker_images']);
+    }
+
+    public function readFile(Server $server, string $name): ?string
+    {
+        return in_array($name, array_column($this->lister->list($server, '/'), 'name'), true) ? $this->reader->read($server, "/{$name}", 4 * 1024 * 1024) : null;
+    }
+
+    public function writeFile(Server $server, string $name, string $contents): void
+    {
+        $this->writer->write($server, "/{$name}", $contents);
+    }
+
+    public function start(Server $server): void
+    {
+        $this->power->send($server, 'start');
+    }
+
+    public function enableInstallScripts(Server $server): void
+    {
+        $this->startup->update($server, ['skip_scripts' => false], User::USER_LEVEL_ADMIN);
     }
 }

@@ -11,8 +11,10 @@ use Pterodactyl\Models\Allocation;
 use Pterodactyl\Models\Server;
 use Pterodactyl\Models\User;
 use ServerCreator\Exceptions\CreatorException;
+use ServerCreator\Jobs\SetUpMinecraft;
 use ServerCreator\Models\Game;
 use ServerCreator\Models\OwnedServer;
+use ServerCreator\Models\Setup;
 use ServerCreator\Panel\Panel;
 use ServerCreator\Support\Ports;
 use ServerCreator\Support\Quota;
@@ -24,9 +26,9 @@ final readonly class ServerManager
 {
     private const array NAMES = ['servers' => 'servers', 'memory' => 'memory', 'disk' => 'disk space', 'cpu' => 'CPU', 'databases' => 'databases', 'backups' => 'backups', 'allocations' => 'ports'];
 
-    public function __construct(private Panel $panel, private Quotas $quotas, private Webhook $webhook) {}
+    public function __construct(private Panel $panel, private Quotas $quotas, private Webhook $webhook, private Defaults $defaults) {}
 
-    /** @param array{name: string, memory: int, disk: int, cpu: int, environment: array<string, string>} $input */
+    /** @param array{name: string, memory: int, disk: int, cpu: int, environment: array<string, string>, minecraft?: array<string, mixed>} $input */
     public function create(User $user, Game $game, array $input): Server
     {
         $this->assertWithin($game, $input);
@@ -36,7 +38,8 @@ final readonly class ServerManager
             $this->assertQuota($this->quotas->for($user)->exceeded($resources, $this->quotas->used($user)));
 
             $egg = $game->egg;
-            $environment = $this->panel->environment($egg, $input['environment']);
+            $minecraft = $input['minecraft'] ?? null;
+            $environment = $minecraft === null ? $this->panel->environment($egg, $input['environment']) : $this->panel->defaults($egg);
 
             try {
                 $ranges = Ports::ranges((string) $game->port_range) ?? [];
@@ -59,8 +62,8 @@ final readonly class ServerManager
                     'cpu' => $input['cpu'],
                     'threads' => null,
                     'oom_disabled' => true,
-                    'skip_scripts' => false,
-                    'start_on_completion' => true,
+                    'skip_scripts' => $minecraft !== null,
+                    'start_on_completion' => $minecraft === null,
                     'database_limit' => $game->databases,
                     'allocation_limit' => $game->allocations,
                     'backup_limit' => $game->backups,
@@ -70,6 +73,13 @@ final readonly class ServerManager
             }
 
             OwnedServer::query()->create(['server_id' => $server->id, 'user_id' => $user->id, 'game_id' => $game->id]);
+            $this->defaults->apply($server, $game);
+
+            if ($minecraft !== null) {
+                Setup::query()->create(['server_id' => $server->id, 'user_id' => $user->id, 'payload' => $minecraft, 'step' => 'waiting', 'message' => 'Waiting for the server to be installed.']);
+                SetUpMinecraft::dispatch($server->id)->delay(now()->addSeconds(10));
+            }
+
             $this->webhook->created($user, $server, $game->name);
 
             return $server;

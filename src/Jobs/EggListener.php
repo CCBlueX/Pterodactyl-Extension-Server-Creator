@@ -26,7 +26,7 @@ final readonly class EggListener implements ChangesServerEgg
         $server = $this->inner->change($server, $egg, $keepVariables);
         $owned = OwnedServer::query()->with('game')->find($server->id);
 
-        if ($owned === null) {
+        if ($owned === null || ($owned->game?->isGuided() && in_array('eula', (array) $egg->features, true))) {
             return $server;
         }
 

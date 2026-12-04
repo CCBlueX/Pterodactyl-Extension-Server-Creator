@@ -7,6 +7,7 @@ namespace ServerCreator\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Pterodactyl\Models\Egg;
+use ServerCreator\Services\MinecraftContent;
 use ServerCreator\Steam\Store;
 
 /**
@@ -31,6 +32,9 @@ use ServerCreator\Steam\Store;
  * @property string|null $port_range
  * @property int $sort
  * @property bool $enabled
+ * @property list<array<string, mixed>>|null $automations
+ * @property list<int>|null $groups
+ * @property array{enabled: bool, software: list<string>, modpacks: bool}|null $minecraft
  * @property Egg $egg
  */
 final class Game extends Model
@@ -43,7 +47,7 @@ final class Game extends Model
 
     protected function casts(): array
     {
-        return ['enabled' => 'boolean', 'steam_app_id' => 'integer', 'ports' => 'integer', 'port_variables' => 'array'];
+        return ['enabled' => 'boolean', 'steam_app_id' => 'integer', 'ports' => 'integer', 'port_variables' => 'array', 'automations' => 'array', 'groups' => 'array', 'minecraft' => 'array'];
     }
 
     public function egg(): BelongsTo
@@ -55,5 +59,10 @@ final class Game extends Model
     public function artwork(): ?string
     {
         return $this->image ?: ($this->steam_app_id ? Store::artwork($this->steam_app_id) : null);
+    }
+
+    public function isGuided(): bool
+    {
+        return ($this->minecraft['enabled'] ?? false) && in_array('eula', (array) $this->egg?->features, true) && app(MinecraftContent::class)->available();
     }
 }

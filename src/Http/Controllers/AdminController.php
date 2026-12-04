@@ -18,16 +18,19 @@ use ServerCreator\Models\Game;
 use ServerCreator\Models\OwnedServer;
 use ServerCreator\Models\QuotaLimit;
 use ServerCreator\Panel\Panel;
+use ServerCreator\Services\Defaults;
 use ServerCreator\Services\Duplicator;
+use ServerCreator\Services\MinecraftContent;
 use ServerCreator\Services\Quotas;
 use ServerCreator\Steam\Store;
 use ServerCreator\Support\PopularGames;
 use ServerCreator\Support\Ports;
 use ServerCreator\Support\Quota;
+use ServerCreator\Support\Software;
 
 final class AdminController
 {
-    public function __construct(private readonly Panel $panel, private readonly Quotas $quotas) {}
+    public function __construct(private readonly Panel $panel, private readonly Quotas $quotas, private readonly Defaults $defaults, private readonly MinecraftContent $minecraft) {}
 
     public function index(): JsonResponse
     {
@@ -35,7 +38,7 @@ final class AdminController
         $eggs = $this->panel->eggs();
 
         return new JsonResponse([
-            'games' => $games->map(static fn (Game $game): array => Presenter::game($game)),
+            'games' => $games->map(static fn (Game $game): array => Presenter::game($game) + ['automations' => $game->automations ?? [], 'groups' => $game->groups ?? []]),
             'eggs' => $eggs->map(static fn ($egg): array => ['id' => $egg->id, 'name' => $egg->name, 'images' => array_values($egg->docker_images)]),
             'popular' => array_map(
                 static fn (array $game): array => $game + ['artwork' => $game['steam_app_id'] ? Store::artwork($game['steam_app_id']) : null],
@@ -52,6 +55,8 @@ final class AdminController
                 'all' => Location::query()->orderBy('short')->get(['id', 'short', 'long']),
                 'selected' => $this->panel->locations(),
             ],
+            'defaults' => $this->defaults->options(),
+            'minecraft' => $this->minecraft->available() ? ['software' => rescue(fn (): array => $this->minecraft->software(), [], false)] : null,
         ]);
     }
 
@@ -219,6 +224,11 @@ final class AdminController
                 }
             }],
             'enabled' => ['boolean'],
+            'minecraft' => ['nullable', 'array'],
+            'minecraft.enabled' => ['required_with:minecraft', 'boolean'],
+            'minecraft.software' => ['sometimes', 'array'],
+            'minecraft.software.*' => ['string', 'distinct', 'regex:'.Software::TYPE],
+            'minecraft.modpacks' => ['required_with:minecraft', 'boolean'],
             ...($importable ? ['catalog_id' => ['nullable', 'string', Rule::in(array_keys(PopularGames::GAMES))]] : []),
         ]);
 
@@ -226,7 +236,15 @@ final class AdminController
             $data['port_range'] = Ports::format(Ports::ranges((string) $data['port_range']) ?? []) ?: null;
         }
 
-        return $data + ['enabled' => true, 'ports' => 1, 'port_variables' => []];
+        if (array_key_exists('minecraft', $data)) {
+            $data['minecraft'] = $data['minecraft'] === null ? null : [
+                'enabled' => (bool) $data['minecraft']['enabled'],
+                'software' => array_values($data['minecraft']['software'] ?? []),
+                'modpacks' => (bool) $data['minecraft']['modpacks'],
+            ];
+        }
+
+        return $data + $this->defaults->validated($request) + ['enabled' => true, 'ports' => 1, 'port_variables' => []];
     }
 
     /** @return array<string, int> */

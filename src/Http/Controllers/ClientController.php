@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use ServerCreator\Exceptions\CreatorException;
+use ServerCreator\Http\MinecraftSetup;
 use ServerCreator\Http\Presenter;
 use ServerCreator\Models\Game;
 use ServerCreator\Models\OwnedServer;
@@ -29,7 +30,11 @@ final class ClientController
 
         return new JsonResponse([
             'quota' => $summary,
-            'games' => $games->map(static fn (Game $game): array => Presenter::game($game, true) + ['domains' => $domains[(int) $game->egg_id] ?? []]),
+            'games' => $games->map(static function (Game $game) use ($domains): array {
+                $minecraft = Presenter::guided($game);
+
+                return ['minecraft' => $minecraft] + Presenter::game($game, $minecraft === null) + ['domains' => $domains[(int) $game->egg_id] ?? []];
+            }),
             'servers' => OwnedServer::query()->with(['server' => static fn ($query) => $query->without('allocation')->select(['id', 'uuidShort', 'name']), 'game:id,name'])->where('user_id', $user->id)->get()->map(static fn (OwnedServer $owned): array => [
                 'identifier' => $owned->server->uuidShort,
                 'name' => $owned->server->name,
@@ -39,7 +44,7 @@ final class ClientController
         ]);
     }
 
-    public function store(Request $request): JsonResponse
+    public function store(Request $request, MinecraftSetup $setup): JsonResponse
     {
         $data = $request->validate([
             'game' => ['required', 'integer'],
@@ -56,6 +61,7 @@ final class ClientController
 
         $game = Game::query()->with('egg')->where('enabled', true)->findOrFail($data['game']);
         $subdomain = isset($data['subdomain']['domain']) ? $data['subdomain'] : null;
+        $minecraft = $game->isGuided() ? $setup->validated($request, $game) : null;
 
         if ($subdomain !== null && ($problem = $this->subdomains->problem((int) $game->egg_id, (int) $subdomain['domain'], $subdomain['name'] ?? null)) !== null) {
             throw new CreatorException($problem);
@@ -67,7 +73,7 @@ final class ClientController
             'disk' => (int) $data['disk'],
             'cpu' => (int) $data['cpu'],
             'environment' => array_map(strval(...), array_filter($data['environment'], static fn ($value): bool => $value !== null)),
-        ]);
+        ] + ($minecraft === null ? [] : ['minecraft' => $minecraft]));
 
         return new JsonResponse(['identifier' => $server->uuidShort] + ($subdomain === null ? [] : $this->subdomains->create($server, (int) $subdomain['domain'], $subdomain['name'] ?? null)), 201);
     }

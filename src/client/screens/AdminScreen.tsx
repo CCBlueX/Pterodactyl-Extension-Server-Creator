@@ -174,6 +174,7 @@ export default function AdminScreen() {
                     game={editing !== 'new' && 'id' in editing ? editing : null}
                     preset={editing !== 'new' && 'catalog_id' in editing ? editing : null}
                     eggs={data.data.eggs}
+                    minecraft={data.data.minecraft}
                     pending={saving.isPending}
                     onClose={() => setEditing(null)}
                     onSave={(input) => saving.mutate(input)}

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Support\Facades\Route;
 use ServerCreator\Http\Controllers\AdminController;
+use ServerCreator\Http\Controllers\AutomationController;
 use ServerCreator\Http\Controllers\RoleController;
 
 Route::get('/', [AdminController::class, 'index']);
@@ -23,3 +24,4 @@ Route::get('/servers/{id}/copies', [AdminController::class, 'copies'])->whereNum
 Route::get('/discord/roles', [RoleController::class, 'index']);
 Route::put('/discord/roles/{id}', [RoleController::class, 'update'])->where('id', '[0-9]{17,20}');
 Route::delete('/discord/roles/{id}', [RoleController::class, 'destroy'])->where('id', '[0-9]{17,20}');
+Route::get('/automations', [AutomationController::class, 'index']);

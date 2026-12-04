@@ -1,28 +1,35 @@
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Input, Label, PageContentBlock, Spinner, TitledGreyBox, httpErrorToHuman, toast, usePanelNavigate } from '@pterodactyl/sdk';
-import { createServer, getOverview, keys, type Game, type Limits, type SubdomainInput } from '../api';
+import { createServer, getOverview, keys, type Limits, type OfferedGame, type SubdomainInput } from '../api';
 import Artwork from '../components/Artwork';
 import DiscordLink from '../components/DiscordLink';
+import PlatformTabs from '../components/minecraft/PlatformTabs';
+import World from '../components/minecraft/World';
 import ResourceSlider from '../components/ResourceSlider';
 import SubdomainField from '../components/SubdomainField';
 import { remainingText } from '../lib/format';
 import { SIZED, range, shortfall } from '../lib/games';
+import { DEFAULT_WORLD, isReady, minecraftInput, type Platform, type WorldDraft } from '../lib/minecraft';
 import { formatSize, type Sized } from '../lib/resources';
 
 export default function CreateScreen() {
     const navigate = usePanelNavigate();
     const queryClient = useQueryClient();
     const overview = useQuery({ queryKey: keys.overview, queryFn: getOverview });
-    const [game, setGame] = useState<Game | null>(null);
+    const [game, setGame] = useState<OfferedGame | null>(null);
     const [name, setName] = useState('');
     const [sizes, setSizes] = useState<Record<Sized, number>>({ memory: 0, disk: 0, cpu: 0 });
     const [environment, setEnvironment] = useState<Record<string, string>>({});
     const [subdomain, setSubdomain] = useState<SubdomainInput | null>(null);
+    const [platform, setPlatform] = useState<Platform>({});
+    const [world, setWorld] = useState<WorldDraft>(DEFAULT_WORLD);
+    const guided = game?.minecraft ?? null;
     const setup = useRef<HTMLElement>(null);
 
     const creation = useMutation({
-        mutationFn: () => createServer({ game: game!.id, name: name.trim(), ...sizes, environment, ...(subdomain && { subdomain }) }),
+        mutationFn: () =>
+            createServer({ game: game!.id, name: name.trim(), ...sizes, environment: guided ? {} : environment, ...(subdomain && { subdomain }), ...(guided && { minecraft: minecraftInput(platform, world, guided.op) }) }),
         onSuccess: ({ identifier, hostname, subdomain_error }) => {
             toast.success(hostname ? `Server created at ${hostname}. It is being installed now.` : 'Server created. It is being installed now.');
             subdomain_error && toast.warning(`Server created, but the subdomain failed: ${subdomain_error.replace(/\.$/, '')}. You can add one on the server's Subdomains page.`);
@@ -32,12 +39,14 @@ export default function CreateScreen() {
         onError: (error) => toast.error(httpErrorToHuman(error)),
     });
 
-    const pick = (picked: Game, remaining: Limits) => {
+    const pick = (picked: OfferedGame, remaining: Limits) => {
         setGame(picked);
         setName((current) => (current === '' || current === game?.name ? picked.name : current));
         setSizes({ memory: range(picked, remaining, 'memory').min, disk: range(picked, remaining, 'disk').min, cpu: range(picked, remaining, 'cpu').min });
         setEnvironment(Object.fromEntries((picked.variables ?? []).map((variable) => [variable.key, variable.default])));
         setSubdomain(null);
+        setPlatform({});
+        setWorld(DEFAULT_WORLD);
         // On phones the setup step starts below the game list, so bring it into view.
         requestAnimationFrame(() => {
             const top = setup.current?.getBoundingClientRect().top;
@@ -54,7 +63,12 @@ export default function CreateScreen() {
     }
 
     const { remaining, limits } = overview.data.quota;
-    const valid = game !== null && name.trim() !== '' && subdomain?.name?.trim() !== '' && SIZED.every(({ key }) => sizes[key] >= range(game, remaining, key).min && sizes[key] <= range(game, remaining, key).max);
+    const valid =
+        game !== null &&
+        name.trim() !== '' &&
+        subdomain?.name?.trim() !== '' &&
+        SIZED.every(({ key }) => sizes[key] >= range(game, remaining, key).min && sizes[key] <= range(game, remaining, key).max) &&
+        (!guided || isReady(platform, world, guided.op));
 
     return (
         <PageContentBlock title='Create server'>
@@ -95,9 +109,16 @@ export default function CreateScreen() {
                         </div>
                     </section>
 
-                    {game && (
+                    {game && guided && (
                         <section ref={setup} className='srvc:scroll-mt-4'>
-                            <h2 className='srvc:mb-3 srvc:font-header srvc:text-sm srvc:font-semibold srvc:uppercase srvc:tracking-wide srvc:text-foreground'>2. Set it up</h2>
+                            <h2 className='srvc:mb-3 srvc:font-header srvc:text-sm srvc:font-semibold srvc:uppercase srvc:tracking-wide srvc:text-foreground'>2. What do you want to run?</h2>
+                            <PlatformTabs key={game.id} game={game.id} offer={guided} value={platform} onChange={setPlatform} />
+                        </section>
+                    )}
+
+                    {game && (
+                        <section ref={guided ? undefined : setup} className='srvc:scroll-mt-4'>
+                            <h2 className='srvc:mb-3 srvc:font-header srvc:text-sm srvc:font-semibold srvc:uppercase srvc:tracking-wide srvc:text-foreground'>{guided ? '3' : '2'}. Set it up</h2>
                             <form
                                 className='srvc:grid srvc:gap-6 srvc:lg:grid-cols-2'
                                 onSubmit={(event) => {
@@ -132,20 +153,24 @@ export default function CreateScreen() {
                                         })}
                                     </div>
                                 </TitledGreyBox>
-                                <TitledGreyBox title='Settings' className='srvc:flex srvc:flex-col' contentClassName='srvc:flex srvc:flex-1 srvc:flex-col srvc:gap-6'>
-                                    <div className='srvc:grid srvc:gap-4'>
-                                        {(game.variables ?? []).length === 0 && <p className='srvc:text-sm srvc:text-muted-foreground'>Nothing to set up. You can change startup settings later.</p>}
-                                        {(game.variables ?? []).map((variable) => (
-                                            <div key={variable.key}>
-                                                <Label htmlFor={`srvc-var-${variable.key}`}>
-                                                    {variable.name}
-                                                    {variable.required && ' *'}
-                                                </Label>
-                                                <Input id={`srvc-var-${variable.key}`} value={environment[variable.key] ?? ''} onChange={(event) => setEnvironment({ ...environment, [variable.key]: event.currentTarget.value })} />
-                                                {variable.description && <p className='srvc:mt-1 srvc:text-xs srvc:break-words srvc:text-muted-foreground'>{variable.description}</p>}
-                                            </div>
-                                        ))}
-                                    </div>
+                                <TitledGreyBox title={guided ? 'Your world' : 'Settings'} className='srvc:flex srvc:flex-col' contentClassName='srvc:flex srvc:flex-1 srvc:flex-col srvc:gap-6'>
+                                    {guided ? (
+                                        <World value={world} onChange={setWorld} op={guided.op} />
+                                    ) : (
+                                        <div className='srvc:grid srvc:gap-4'>
+                                            {(game.variables ?? []).length === 0 && <p className='srvc:text-sm srvc:text-muted-foreground'>Nothing to set up. You can change startup settings later.</p>}
+                                            {(game.variables ?? []).map((variable) => (
+                                                <div key={variable.key}>
+                                                    <Label htmlFor={`srvc-var-${variable.key}`}>
+                                                        {variable.name}
+                                                        {variable.required && ' *'}
+                                                    </Label>
+                                                    <Input id={`srvc-var-${variable.key}`} value={environment[variable.key] ?? ''} onChange={(event) => setEnvironment({ ...environment, [variable.key]: event.currentTarget.value })} />
+                                                    {variable.description && <p className='srvc:mt-1 srvc:text-xs srvc:break-words srvc:text-muted-foreground'>{variable.description}</p>}
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
                                     <div className='srvc:mt-auto srvc:flex srvc:justify-end'>
                                         <Button type='submit' className='srvc:w-full srvc:sm:w-auto' disabled={!valid} isLoading={creation.isPending}>
                                             Create server

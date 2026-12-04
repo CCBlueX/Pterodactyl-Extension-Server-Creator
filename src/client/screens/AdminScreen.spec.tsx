@@ -37,6 +37,7 @@ const admin = (games: api.Game[]): api.Admin => ({
     quota: { servers: 0, memory: 0, disk: 0, cpu: 0, databases: 0, backups: 0, allocations: 0 },
     users: [],
     locations: { all: [], selected: [] },
+    defaults: { automations: false, groups: null },
 });
 
 vi.mock('../api', async (importOriginal) => ({ ...(await importOriginal<typeof import('../api')>()), getAdmin: vi.fn(), orderGames: vi.fn() }));

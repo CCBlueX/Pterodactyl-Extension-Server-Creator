@@ -4,6 +4,8 @@ import { Button, Dialog, Input, Label, Select, Switch } from '@pterodactyl/sdk';
 import { keys, searchSteam, type Admin, type Game, type GameInput, type PopularGame } from '../api';
 import { formatSize } from '../lib/resources';
 import Artwork from './Artwork';
+import DefaultsFields from './DefaultsFields';
+import MinecraftFields from './MinecraftFields';
 
 const RANGES = [
     { key: 'memory', label: 'Memory (MiB)' },
@@ -22,6 +24,7 @@ interface Props {
     /** Starts a new game from ready-made settings. */
     preset?: PopularGame | null;
     eggs: Admin['eggs'];
+    minecraft?: Admin['minecraft'];
     pending: boolean;
     onClose: () => void;
     onSave: (input: GameInput) => void;
@@ -57,7 +60,7 @@ function fromPreset(preset: PopularGame, eggs: Admin['eggs']): GameInput {
     return { ...blank(eggs), ...preset, catalog_id: preset.egg_id === null ? preset.catalog_id : null };
 }
 
-export default function GameDialog({ game, preset = null, eggs, pending, onClose, onSave }: Props) {
+export default function GameDialog({ game, preset = null, eggs, minecraft = null, pending, onClose, onSave }: Props) {
     const [input, setInput] = useState<GameInput>(() => game ?? (preset ? fromPreset(preset, eggs) : blank(eggs)));
     const [portNames, setPortNames] = useState(input.port_variables.join(', '));
     const [term, setTerm] = useState('');
@@ -177,6 +180,8 @@ export default function GameDialog({ game, preset = null, eggs, pending, onClose
                     </div>
                     <p className='srvc:text-xs srvc:text-muted-foreground'>Servers of this game only get ports from these ports and ranges, separated by commas, also after a switch or egg change. Empty for any free port.</p>
                 </div>
+                <DefaultsFields value={input} onChange={set} />
+                {minecraft && <MinecraftFields software={minecraft.software} value={input.minecraft ?? null} onChange={(value) => set({ minecraft: value })} />}
                 <label className='srvc:flex srvc:items-center srvc:justify-between srvc:gap-3 srvc:text-sm'>
                     <span>Users can pick this game</span>
                     <Switch aria-label='Enabled' checked={input.enabled} onChange={() => set({ enabled: !input.enabled })} />
