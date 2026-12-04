@@ -57,7 +57,7 @@ final class MinecraftSetupTest extends TestCase
         $this->assertTrue($world['hardcore']);
     }
 
-    public function test_software_is_grouped_filtered_and_featured_first(): void
+    public function test_software_is_grouped_filtered_and_described_first(): void
     {
         $type = static fn (string $id, string $name, array $categories, bool $deprecated = false): array => ['id' => $id, 'name' => $name, 'icon' => mb_strtolower($id).'.png', 'categories' => $categories, 'deprecated' => $deprecated];
         $types = [
@@ -78,10 +78,9 @@ final class MinecraftSetupTest extends TestCase
         $this->assertSame(['PAPER', 'FABRIC', 'VANILLA', 'ARCLIGHT', 'CANVAS', 'LEAF'], array_column(Software::offered($types, []), 'type'));
         $this->assertSame(['VELOCITY'], array_column(Software::offered($types, ['VELOCITY', 'WATERFALL']), 'type'));
         $this->assertSame(
-            ['type' => 'PAPER', 'name' => 'Paper', 'icon' => 'paper.png', 'category' => 'plugins', 'featured' => true, 'description' => 'Fast, and runs Bukkit and Paper plugins.'],
+            ['type' => 'PAPER', 'name' => 'Paper', 'icon' => 'paper.png', 'category' => 'plugins', 'description' => 'Fast, and runs Bukkit and Paper plugins.'],
             Software::offered($types, ['PAPER'])[0],
         );
-        $this->assertFalse(Software::offered($types, ['LEAF'])[0]['featured']);
         $this->assertNull(Software::offered($types, ['LEAF'])[0]['description']);
     }
 

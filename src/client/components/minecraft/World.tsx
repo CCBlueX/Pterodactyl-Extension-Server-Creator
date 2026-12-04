@@ -1,5 +1,4 @@
-import { useState } from 'react';
-import { Button, Checkbox, Input, Label, NamedIcon, Select, Switch } from '@pterodactyl/sdk';
+import { Checkbox, Input, Label, NamedIcon, Select, Switch } from '@pterodactyl/sdk';
 import type { MinecraftWorld } from '../../api';
 import { isPlayerName, type WorldDraft } from '../../lib/minecraft';
 
@@ -25,7 +24,6 @@ const LEVEL_TYPES: { value: MinecraftWorld['level_type']; label: string }[] = [
 ];
 
 export default function World({ value, onChange, op }: { value: WorldDraft; onChange: (value: WorldDraft) => void; op: boolean }) {
-    const [more, setMore] = useState(false);
     const { world } = value;
     const set = (changes: Partial<MinecraftWorld>) => onChange({ ...value, world: { ...world, ...changes } });
     const player = value.player.trim();
@@ -92,23 +90,15 @@ export default function World({ value, onChange, op }: { value: WorldDraft; onCh
                 <Switch label='Whitelist' description='Only players on the whitelist can join.' checked={world.whitelist} onChange={(whitelist) => set({ whitelist })} />
                 <Switch label='Hardcore' description='One life. The difficulty stays on hard.' checked={world.hardcore} onChange={(hardcore) => set({ hardcore })} />
             </div>
-            <div>
-                <Button.Text size='small' aria-expanded={more} onClick={() => setMore(!more)}>
-                    <NamedIcon name={more ? 'chevron-down' : 'chevron-right'} size={16} />
-                    More
-                </Button.Text>
-                {more && (
-                    <div className='srvc:mt-3 srvc:grid srvc:gap-4 srvc:sm:grid-cols-2'>
-                        <div>
-                            <Label htmlFor='srvc-mc-seed'>Seed</Label>
-                            <Input id='srvc-mc-seed' placeholder='Random' maxLength={64} value={world.seed} onChange={(event) => set({ seed: event.currentTarget.value })} />
-                        </div>
-                        <div>
-                            <Label htmlFor='srvc-mc-level-type'>World type</Label>
-                            <Select id='srvc-mc-level-type' value={world.level_type} onChange={(level_type) => set({ level_type: level_type as MinecraftWorld['level_type'] })} options={LEVEL_TYPES} />
-                        </div>
-                    </div>
-                )}
+            <div className='srvc:grid srvc:gap-4 srvc:sm:grid-cols-2'>
+                <div>
+                    <Label htmlFor='srvc-mc-seed'>Seed</Label>
+                    <Input id='srvc-mc-seed' placeholder='Random' maxLength={64} value={world.seed} onChange={(event) => set({ seed: event.currentTarget.value })} />
+                </div>
+                <div>
+                    <Label htmlFor='srvc-mc-level-type'>World type</Label>
+                    <Select id='srvc-mc-level-type' value={world.level_type} onChange={(level_type) => set({ level_type: level_type as MinecraftWorld['level_type'] })} options={LEVEL_TYPES} />
+                </div>
             </div>
             {op && (
                 <div>

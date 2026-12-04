@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Badge, Button, Label, Select, ServerError, Spinner, httpErrorToHuman } from '@pterodactyl/sdk';
+import { Badge, Label, Select, ServerError, Spinner, httpErrorToHuman } from '@pterodactyl/sdk';
 import { getSoftware, getSoftwareVersions, minecraftKeys, type MinecraftInput } from '../../api';
 
 const GROUPS = [
@@ -16,7 +16,6 @@ export default function Software({ game, value, onChange }: { game: number; valu
     const software = useQuery({ queryKey: minecraftKeys.software(game), queryFn: () => getSoftware(game), staleTime: Infinity });
     const type = value?.type ?? null;
     const versions = useQuery({ queryKey: minecraftKeys.software(game, type ?? ''), queryFn: () => getSoftwareVersions(game, type!), enabled: type !== null, staleTime: 300_000 });
-    const [all, setAll] = useState(false);
 
     useEffect(() => {
         const latest = versions.data?.find((item) => item.latest) ?? versions.data?.[0];
@@ -31,14 +30,10 @@ export default function Software({ game, value, onChange }: { game: number; valu
         return <Spinner centered />;
     }
 
-    const featured = software.data.some((item) => item.featured);
-    const hidden = software.data.filter((item) => !item.featured && item.type !== type).length;
-    const shown = software.data.filter((item) => all || !featured || item.featured || item.type === type);
-
     return (
         <div className='srvc:grid srvc:gap-5'>
             {GROUPS.map((group) => {
-                const items = shown.filter((item) => item.category === group.id);
+                const items = software.data.filter((item) => item.category === group.id);
 
                 return (
                     items.length > 0 && (
@@ -65,13 +60,6 @@ export default function Software({ game, value, onChange }: { game: number; valu
                     )
                 );
             })}
-            {featured && (all || hidden > 0) && (
-                <div>
-                    <Button.Text size='small' aria-expanded={all} onClick={() => setAll(!all)}>
-                        {all ? 'Show fewer' : `Show all server software (${hidden} more)`}
-                    </Button.Text>
-                </div>
-            )}
             {type && (
                 <div className='srvc:sm:max-w-xs'>
                     <Label htmlFor='srvc-mc-version'>Version</Label>

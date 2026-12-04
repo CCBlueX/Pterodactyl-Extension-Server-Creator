@@ -68,7 +68,7 @@ final class MinecraftController
         return $game;
     }
 
-    /** @return list<array{type: string, name: string, icon: string, category: 'plugins'|'mods'|'vanilla'|'proxy', featured: bool, description: string|null}> */
+    /** @return list<array{type: string, name: string, icon: string, category: 'plugins'|'mods'|'vanilla'|'proxy', description: string|null}> */
     private function offered(Game $game): array
     {
         return $this->content->software($game->minecraft['software'] ?? []);

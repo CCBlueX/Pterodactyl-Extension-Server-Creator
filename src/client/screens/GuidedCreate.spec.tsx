@@ -61,9 +61,9 @@ function renderScreen(minecraft: api.OfferedGame['minecraft']) {
 
 test('a guided game asks for server software, version and world instead of egg variables', async () => {
     vi.mocked(api.getSoftware).mockResolvedValue([
-        { type: 'PAPER', name: 'Paper', icon: 'https://s3.mcjars.app/icons/paper.png', category: 'plugins', featured: true, description: 'Fast, runs Bukkit plugins.' },
-        { type: 'VANILLA', name: 'Vanilla', icon: 'https://s3.mcjars.app/icons/vanilla.png', category: 'vanilla', featured: true, description: null },
-        { type: 'FABRIC', name: 'Fabric', icon: 'https://s3.mcjars.app/icons/fabric.png', category: 'mods', featured: false, description: 'Lightweight mod loader.' },
+        { type: 'PAPER', name: 'Paper', icon: 'https://s3.mcjars.app/icons/paper.png', category: 'plugins', description: 'Fast, runs Bukkit plugins.' },
+        { type: 'VANILLA', name: 'Vanilla', icon: 'https://s3.mcjars.app/icons/vanilla.png', category: 'vanilla', description: null },
+        { type: 'FABRIC', name: 'Fabric', icon: 'https://s3.mcjars.app/icons/fabric.png', category: 'mods', description: 'Lightweight mod loader.' },
     ]);
     vi.mocked(api.getSoftwareVersions).mockResolvedValue([
         { id: '1.21.4', java: 21, supported: true, latest: true },
@@ -76,19 +76,12 @@ test('a guided game asks for server software, version and world instead of egg v
     expect(screen.getByText('2. What do you want to run?')).toBeTruthy();
     expect(await screen.findByRole('button', { name: /^Paper/ })).toBeTruthy();
     expect(screen.getByText('Fast, runs Bukkit plugins.')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /^Fabric/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /^Fabric/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Show all server software|Show fewer/ })).toBeNull();
     expect(screen.queryByRole('tab', { name: 'Modpacks' })).toBeNull();
     expect(document.getElementById('srvc-var-MINECRAFT_VERSION')).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Show all server software (1 more)' }));
-    expect(screen.getByText('Mods')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /^Fabric/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Show fewer' }));
-    expect(screen.getByRole('button', { name: /^Fabric/ }).getAttribute('aria-pressed')).toBe('true');
-    expect(screen.queryByRole('button', { name: /Show all server software/ })).toBeNull();
-
     fireEvent.click(screen.getByRole('button', { name: /^Paper/ }));
-    expect(screen.queryByRole('button', { name: /^Fabric/ })).toBeNull();
     await vi.waitFor(() => expect(api.getSoftwareVersions).toHaveBeenCalledWith(1, 'PAPER'));
 
     fireEvent.click(screen.getByRole('radio', { name: 'Hard' }));
@@ -96,7 +89,6 @@ test('a guided game asks for server software, version and world instead of egg v
     fireEvent.change(screen.getByLabelText('Max players'), { target: { value: '10' } });
     fireEvent.change(screen.getByLabelText('Message of the day'), { target: { value: 'Welcome home' } });
     fireEvent.click(screen.getByRole('switch', { name: 'Whitelist' }));
-    fireEvent.click(screen.getByRole('button', { name: 'More' }));
     fireEvent.change(screen.getByLabelText('Seed'), { target: { value: '12345' } });
     fireEvent.change(screen.getByLabelText('Your Minecraft name'), { target: { value: 'Notch' } });
 

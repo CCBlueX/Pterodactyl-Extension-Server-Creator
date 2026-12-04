@@ -25,7 +25,7 @@ final class Software
     /**
      * @param  array<string, array{id: string, name: string, icon: string, categories: list<string>, deprecated: bool}>  $types
      * @param  list<string>|null  $allowed
-     * @return list<array{type: string, name: string, icon: string, category: 'plugins'|'mods'|'vanilla'|'proxy', featured: bool, description: string|null}>
+     * @return list<array{type: string, name: string, icon: string, category: 'plugins'|'mods'|'vanilla'|'proxy', description: string|null}>
      */
     public static function offered(array $types, ?array $allowed = null): array
     {
@@ -43,7 +43,6 @@ final class Software
                 'name' => $type['name'],
                 'icon' => $type['icon'],
                 'category' => $category,
-                'featured' => isset(self::FEATURED[$type['id']]),
                 'description' => self::FEATURED[$type['id']] ?? null,
             ];
         }

@@ -30,7 +30,7 @@ final readonly class MinecraftContent
 
     /**
      * @param  list<string>|null  $allowed
-     * @return list<array{type: string, name: string, icon: string, category: 'plugins'|'mods'|'vanilla'|'proxy', featured: bool, description: string|null}>
+     * @return list<array{type: string, name: string, icon: string, category: 'plugins'|'mods'|'vanilla'|'proxy', description: string|null}>
      */
     public function software(?array $allowed = null): array
     {

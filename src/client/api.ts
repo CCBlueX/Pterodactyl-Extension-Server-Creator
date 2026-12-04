@@ -59,7 +59,6 @@ export interface MinecraftSoftware {
     name: string;
     icon: string;
     category: 'plugins' | 'mods' | 'vanilla' | 'proxy';
-    featured: boolean;
     description: string | null;
 }
 
