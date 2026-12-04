@@ -145,7 +145,7 @@ export default function GameDialog({ game, preset = null, eggs, pending, onClose
                     {FEATURES.map(({ key, label }) => (
                         <div key={key}>
                             <Label htmlFor={`srvc-${key}`}>{label}</Label>
-                            <Input id={`srvc-${key}`} type='number' min={0} max={100} value={input[key]} onChange={(event) => set({ [key]: Number(event.currentTarget.value) })} />
+                            <Input id={`srvc-${key}`} type='number' min={0} value={input[key]} onChange={(event) => set({ [key]: Number(event.currentTarget.value) })} />
                         </div>
                     ))}
                 </div>
@@ -153,7 +153,7 @@ export default function GameDialog({ game, preset = null, eggs, pending, onClose
                     <div className='srvc:grid srvc:gap-4 srvc:sm:grid-cols-[10rem_minmax(0,1fr)]'>
                         <div>
                             <Label htmlFor='srvc-ports'>Ports in a row</Label>
-                            <Input id='srvc-ports' type='number' min={1} max={10} value={input.ports} onChange={(event) => set({ ports: Number(event.currentTarget.value) })} />
+                            <Input id='srvc-ports' type='number' min={1} value={input.ports} onChange={(event) => set({ ports: Number(event.currentTarget.value) })} />
                         </div>
                         <div>
                             <Label htmlFor='srvc-port-variables'>Variables for the extra ports</Label>

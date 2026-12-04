@@ -196,11 +196,11 @@ final class AdminController
             'disk_max' => ['required', 'integer', 'gte:disk_min', 'max:10485760'],
             'cpu_min' => ['required', 'integer', 'min:10'],
             'cpu_max' => ['required', 'integer', 'gte:cpu_min', 'max:10000'],
-            'databases' => ['required', 'integer', 'min:0', 'max:100'],
-            'backups' => ['required', 'integer', 'min:0', 'max:100'],
-            'allocations' => ['required', 'integer', 'min:0', 'max:100'],
-            'ports' => ['integer', 'min:1', 'max:10'],
-            'port_variables' => ['nullable', 'array', 'max:9'],
+            'databases' => ['required', 'integer', 'min:0', 'max:65535'],
+            'backups' => ['required', 'integer', 'min:0', 'max:65535'],
+            'allocations' => ['required', 'integer', 'min:0', 'max:65535'],
+            'ports' => ['integer', 'min:1', 'max:65535'],
+            'port_variables' => ['nullable', 'array'],
             'port_variables.*' => ['string', 'distinct', 'regex:/^[A-Za-z0-9_]{1,191}$/'],
             'port_range' => ['nullable', 'string', 'max:191', static function (string $attribute, mixed $value, Closure $fail): void {
                 if (Ports::ranges((string) $value) === null) {
