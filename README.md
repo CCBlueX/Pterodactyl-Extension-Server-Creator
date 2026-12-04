@@ -17,11 +17,13 @@ Let users create their own servers within a quota, and duplicate servers in one 
 
 ## Features
 
-- **Game picker**: users pick a game, then size it with sliders in GiB and cores, or click the size to type it. Shows what's left and marks a recommended size.
+- **Game picker**: users pick a game, then size it with sliders in GiB and cores, or click the size to type it. Shows what's left and marks a recommended size. Drag games into the order users see.
 - **Popular games**: Counter-Strike 2, Valheim, Terraria, Palworld, Project Zomboid and more come with sizes and artwork. Missing eggs are imported from the Pterodactyl egg catalog.
-- **Games with several ports**: a game can give each server ports in a row and write the extra ones into egg variables.
+- **Games with several ports**: a game can give each server as many ports in a row as it needs and write the extra ones into egg variables.
 - **Port ranges**: limit a game to ports such as `25565-25600`, so each game gets its own ports on a shared node.
-- **Quotas**: limit servers, memory, disk, CPU, databases, backups and ports, for everyone or per user.
+- **Quotas**: limit servers, memory, disk, CPU, databases, backups and ports, for everyone, per user or per Discord role.
+- **Subdomains**: with the [Subdomains](https://github.com/CCBlueX/Pterodactyl-Extension-Subdomains) extension enabled, users pick a subdomain while creating the server.
+- **Discord**: a webhook posts new, resized, switched and deleted servers. Users link Discord so their roles raise their quota.
 - **Resources page**: owners resize, switch to another game and delete (opt-in) on their server's Resources page. A switch brings the new game's egg, limits and ports, and egg changes from other extensions keep the game and ports in step.
 - **Safe placement**: new servers only go to nodes with room, in the locations you choose.
 - **Duplicate**: copy any server from its admin page, optionally with all its files.
@@ -31,6 +33,12 @@ Let users create their own servers within a quota, and duplicate servers in one 
 ![Admin games and quotas](docs/screenshots/admin.png)
 
 Users only see the **Create server** button once their quota allows at least one server. The default quota is 0.
+
+## Discord
+
+1. Create an application in the [Discord developer portal](https://discord.com/developers/applications) and add `https://<your panel>/extensions/server-creator/discord/callback` as an OAuth2 redirect.
+2. Invite its bot to your Discord server.
+3. Fill in the **Discord** tab under **Admin → Extensions → Server Creator**, then give roles a quota under **Admin → Server Creator**.
 
 ---
 
