@@ -4,6 +4,7 @@ import { definePterodactylExtension, usePanelLocation, type ScreenContext } from
 import { getOwnedServer, keys } from './api';
 import CreateBanner from './components/CreateBanner';
 import DuplicateButton from './components/DuplicateButton';
+import InstallWatch from './components/InstallWatch';
 import SetupProgress from './components/SetupProgress';
 
 /** Listed for servers the user created here while any of resize, switch or delete is allowed. */
@@ -26,5 +27,6 @@ export default definePterodactylExtension({
         slots.register('dashboard.before', CreateBanner);
         slots.register('panel.servers.detail.actions', DuplicateButton);
         slots.register('server.console.before', SetupProgress);
+        slots.register('server.navigation.after', InstallWatch);
     },
 });
