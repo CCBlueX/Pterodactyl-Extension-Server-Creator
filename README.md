@@ -19,11 +19,13 @@ Let users create their own servers within a quota, and duplicate servers in one 
 
 - **Game picker**: users pick a game, then size it with sliders in GiB and cores, or click the size to type it. Shows what's left and marks a recommended size. Drag games into the order users see.
 - **Popular games**: Counter-Strike 2, Valheim, Terraria, Palworld, Project Zomboid and more come with sizes and artwork. Missing eggs are imported from the Pterodactyl egg catalog.
+- **Guided Minecraft setup**: with [Minecraft Content](https://github.com/CCBlueX/Pterodactyl-Extension-Minecraft-Content) enabled, users pick Paper, Fabric, NeoForge or another server software, or a modpack from Modrinth, FTB or CurseForge, then set difficulty, game mode, players and their own operator name instead of egg variables. The server starts ready to join.
 - **Games with several ports**: a game can give each server as many ports in a row as it needs and write the extra ones into egg variables.
 - **Port ranges**: limit a game to ports such as `25565-25600`, so each game gets its own ports on a shared node.
 - **Quotas**: limit servers, memory, disk, CPU, databases, backups and ports, for everyone, per user or per Discord role.
 - **Subdomains**: with the [Subdomains](https://github.com/CCBlueX/Pterodactyl-Extension-Subdomains) extension enabled, users pick a subdomain while creating the server.
 - **Discord**: a webhook posts new, resized, switched and deleted servers. Users link Discord so their roles raise their quota.
+- **Game defaults**: new servers of a game get its [Automations](https://github.com/CCBlueX/Pterodactyl-Extension-Automations) schedules and join its [Server Groups](https://github.com/CCBlueX/Pterodactyl-Extension-Server-Groups).
 - **Resources page**: owners resize, switch to another game and delete (opt-in) on their server's Resources page. A switch brings the new game's egg, limits and ports, and egg changes from other extensions keep the game and ports in step.
 - **Safe placement**: new servers only go to nodes with room, in the locations you choose.
 - **Duplicate**: copy any server from its admin page, optionally with all its files.
