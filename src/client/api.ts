@@ -155,6 +155,7 @@ export interface Overview {
     games: OfferedGame[];
     servers: { identifier: string; name: string; game: string | null }[];
     discord?: { enabled: boolean; linked: { username: string } | null };
+    require_subdomain?: boolean;
 }
 
 export interface CreateInput {

@@ -6,6 +6,7 @@ namespace ServerCreator\Services;
 
 use Pterodactyl\Models\Server;
 use RuntimeException;
+use ServerCreator\Support\Subdomain;
 use Subdomains\Models\Domain;
 use Subdomains\Models\Record;
 use Subdomains\Records\Manager;
@@ -53,35 +54,40 @@ final readonly class Subdomains
         }
     }
 
-    public function problem(int $egg, int $domain, ?string $name): ?string
+    public function problem(int $egg, ?int $domain, ?string $name, bool $required = false): ?string
     {
-        if (! in_array($domain, array_column($this->domains([$egg])[$egg] ?? [], 'id'), true)) {
-            return 'That subdomain is not available for this game.';
+        if ($domain === null && ! $required) {
+            return null;
         }
 
-        try {
-            $domain = Domain::query()->findOrFail($domain);
+        $domains = $this->domains([$egg])[$egg] ?? [];
+        $picked = $domain === null ? null : ['domain' => $domain, 'name' => $name];
 
-            if ($domain->naming()->isAutomatic()) {
-                return null;
+        return Subdomain::problem($domains, $picked, $required, static function (int $id, string $normalized) use ($required): ?string {
+            try {
+                $record = Domain::query()->findOrFail($id);
+
+                if ($record->naming()->isAutomatic()) {
+                    return null;
+                }
+
+                $settings = app(Settings::class);
+                $hostname = $record->naming()->hostname($normalized);
+
+                return match (true) {
+                    ($reason = $record->naming()->problem($normalized) ?? Blacklist::reason($normalized, $settings->reservedNames(), $settings->reservedPatterns())) !== null => $reason,
+                    Record::query()->where('domain_id', $record->id)->where('name', $normalized)->exists() => "{$hostname} is already taken.",
+                    Domain::query()->where('name', $hostname)->exists() => "{$hostname} is reserved.",
+                    default => null,
+                };
+            } catch (Throwable $exception) {
+                report($exception);
+
+                return $required
+                    ? 'Subdomains cannot be checked right now. Try again in a moment.'
+                    : 'Subdomains cannot be checked right now. Create the server without one and add it later.';
             }
-
-            $name = self::normalized($name);
-            $settings = app(Settings::class);
-            $hostname = $domain->naming()->hostname($name);
-
-            return match (true) {
-                $name === '' => 'Enter a name for the subdomain.',
-                ($reason = $domain->naming()->problem($name) ?? Blacklist::reason($name, $settings->reservedNames(), $settings->reservedPatterns())) !== null => $reason,
-                Record::query()->where('domain_id', $domain->id)->where('name', $name)->exists() => "{$hostname} is already taken.",
-                Domain::query()->where('name', $hostname)->exists() => "{$hostname} is reserved.",
-                default => null,
-            };
-        } catch (Throwable $exception) {
-            report($exception);
-
-            return 'Subdomains cannot be checked right now. Create the server without one and add it later.';
-        }
+        });
     }
 
     /**
@@ -91,7 +97,7 @@ final readonly class Subdomains
     {
         try {
             $domain = Domain::query()->findOrFail($domain);
-            $record = app(Manager::class)->create($server, $domain, $domain->naming()->isAutomatic() ? null : self::normalized($name));
+            $record = app(Manager::class)->create($server, $domain, $domain->naming()->isAutomatic() ? null : Subdomain::normalized($name));
 
             return ['hostname' => $record->hostname()];
         } catch (RuntimeException $exception) {
@@ -101,10 +107,5 @@ final readonly class Subdomains
 
             return ['subdomain_error' => 'Something went wrong.'];
         }
-    }
-
-    private static function normalized(?string $name): string
-    {
-        return mb_strtolower(mb_trim((string) $name));
     }
 }

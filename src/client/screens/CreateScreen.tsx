@@ -29,7 +29,14 @@ export default function CreateScreen() {
 
     const creation = useMutation({
         mutationFn: () =>
-            createServer({ game: game!.id, name: name.trim(), ...sizes, environment: guided ? {} : environment, ...(subdomain && { subdomain }), ...(guided && { minecraft: minecraftInput(platform, world, guided.op) }) }),
+            createServer({
+                game: game!.id,
+                name: name.trim(),
+                ...sizes,
+                environment: guided ? {} : environment,
+                ...(subdomain && { subdomain: { domain: subdomain.domain, name: subdomain.name === null ? null : subdomain.name.trim() } }),
+                ...(guided && { minecraft: minecraftInput(platform, world, guided.op) }),
+            }),
         onSuccess: ({ identifier, hostname, subdomain_error }) => {
             toast.success(hostname ? `Server created at ${hostname}. It is being installed now.` : 'Server created. It is being installed now.');
             subdomain_error && toast.warning(`Server created, but the subdomain failed: ${subdomain_error.replace(/\.$/, '')}. You can add one on the server's Subdomains page.`);
@@ -44,7 +51,8 @@ export default function CreateScreen() {
         setName((current) => (current === '' || current === game?.name ? picked.name : current));
         setSizes({ memory: range(picked, remaining, 'memory').min, disk: range(picked, remaining, 'disk').min, cpu: range(picked, remaining, 'cpu').min });
         setEnvironment(Object.fromEntries((picked.variables ?? []).map((variable) => [variable.key, variable.default])));
-        setSubdomain(null);
+        const firstDomain = overview.data?.require_subdomain ? picked.domains?.[0] : undefined;
+        setSubdomain(firstDomain ? { domain: firstDomain.id, name: firstDomain.automatic ? null : '' } : null);
         setPlatform({});
         setWorld(DEFAULT_WORLD);
         // On phones the setup step starts below the game list, so bring it into view.
@@ -63,9 +71,11 @@ export default function CreateScreen() {
     }
 
     const { remaining, limits } = overview.data.quota;
+    const subdomainRequired = Boolean(overview.data.require_subdomain) && (game?.domains?.length ?? 0) > 0;
     const valid =
         game !== null &&
         name.trim() !== '' &&
+        (!subdomainRequired || subdomain !== null) &&
         subdomain?.name?.trim() !== '' &&
         SIZED.every(({ key }) => sizes[key] >= range(game, remaining, key).min && sizes[key] <= range(game, remaining, key).max) &&
         (!guided || isReady(platform, world, guided.op));
@@ -132,7 +142,7 @@ export default function CreateScreen() {
                                             <Label htmlFor='srvc-name'>Name</Label>
                                             <Input id='srvc-name' maxLength={191} value={name} onChange={(event) => setName(event.currentTarget.value)} />
                                         </div>
-                                        {game.domains?.length ? <SubdomainField domains={game.domains} value={subdomain} onChange={setSubdomain} /> : null}
+                                        {game.domains?.length ? <SubdomainField key={game.id} domains={game.domains} value={subdomain} onChange={setSubdomain} required={subdomainRequired} /> : null}
                                         {SIZED.map(({ key, label }) => {
                                             const { min, max } = range(game, remaining, key);
 

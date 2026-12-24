@@ -120,3 +120,125 @@ test('sends the subdomain picked for the game', async () => {
     await vi.waitFor(() => expect(api.createServer).toHaveBeenCalledWith(expect.objectContaining({ game: 1, subdomain: { domain: 7, name: 'survival' } })));
     host.dispose();
 });
+
+test('pre-selects the first typed domain without a None option when subdomains are required', async () => {
+    const domains = [
+        { id: 7, name: 'serv.example.com', automatic: false, max_length: 63 },
+        { id: 9, name: 'mc.example.com', automatic: false, max_length: 63 },
+    ];
+    vi.mocked(api.getOverview).mockResolvedValue({
+        quota: { limits: limits(2, 6144), used: limits(0, 0), remaining: limits(2, 3072) },
+        games: [{ ...game(1, 'Paper', 1024), domains }],
+        servers: [],
+        require_subdomain: true,
+    });
+    vi.mocked(api.createServer).mockResolvedValue({ identifier: 'abcd1234', hostname: 'survival.serv.example.com' });
+    const host = renderScreen();
+
+    fireEvent.click(await screen.findByRole('button', { name: /Paper/ }));
+
+    expect(screen.getByText('Subdomain *')).toBeTruthy();
+    expect(screen.getByText('.serv.example.com')).toBeTruthy();
+    expect(screen.getByText('Enter a name for the subdomain.')).toBeTruthy();
+    const create = screen.getByRole('button', { name: 'Create server' }) as HTMLButtonElement;
+    expect(create.disabled).toBe(true);
+
+    const field = document.getElementById('srvc-subdomain')!.closest('[role="group"]') as HTMLElement;
+    fireEvent.click(within(field).getByRole('button', { name: 'Open popup' }));
+    expect(await screen.findByRole('option', { name: 'serv.example.com' })).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'mc.example.com' })).toBeTruthy();
+    expect(screen.queryByRole('option', { name: 'No subdomain' })).toBeNull();
+    fireEvent.click(screen.getByRole('option', { name: 'serv.example.com' }));
+
+    const input = screen.getByLabelText('Subdomain name') as HTMLInputElement;
+    expect(input.required).toBe(true);
+    fireEvent.blur(input);
+    expect(screen.getByText('Enter a name for the subdomain.').className).toContain('srvc:text-destructive');
+    fireEvent.change(input, { target: { value: '   ' } });
+    expect(create.disabled).toBe(true);
+
+    fireEvent.change(input, { target: { value: '  survival  ' } });
+    expect(screen.queryByText('Enter a name for the subdomain.')).toBeNull();
+    expect(create.disabled).toBe(false);
+
+    fireEvent.click(create);
+    await vi.waitFor(() => expect(api.createServer).toHaveBeenCalledWith(expect.objectContaining({ game: 1, subdomain: { domain: 7, name: 'survival' } })));
+    host.dispose();
+});
+
+test('pre-selects an automatic domain and submits immediately when subdomains are required', async () => {
+    const domains = [{ id: 8, name: 'auto.example.com', automatic: true, max_length: 63 }];
+    vi.mocked(api.getOverview).mockResolvedValue({
+        quota: { limits: limits(2, 6144), used: limits(0, 0), remaining: limits(2, 3072) },
+        games: [{ ...game(1, 'Paper', 1024), domains }],
+        servers: [],
+        require_subdomain: true,
+    });
+    vi.mocked(api.createServer).mockResolvedValue({ identifier: 'abcd1234', hostname: 'lucky-fox.auto.example.com' });
+    const host = renderScreen();
+
+    fireEvent.click(await screen.findByRole('button', { name: /Paper/ }));
+
+    expect(screen.getByText('The name is picked automatically.')).toBeTruthy();
+    expect(screen.queryByLabelText('Subdomain name')).toBeNull();
+    const create = screen.getByRole('button', { name: 'Create server' }) as HTMLButtonElement;
+    expect(create.disabled).toBe(false);
+
+    fireEvent.click(create);
+    await vi.waitFor(() => expect(api.createServer).toHaveBeenCalledWith(expect.objectContaining({ game: 1, subdomain: { domain: 8, name: null } })));
+    host.dispose();
+});
+
+test('switching between typed and automatic domains updates validation when required', async () => {
+    const domains = [
+        { id: 7, name: 'serv.example.com', automatic: false, max_length: 63 },
+        { id: 8, name: 'auto.example.com', automatic: true, max_length: 63 },
+    ];
+    vi.mocked(api.getOverview).mockResolvedValue({
+        quota: { limits: limits(2, 6144), used: limits(0, 0), remaining: limits(2, 3072) },
+        games: [{ ...game(1, 'Paper', 1024), domains }],
+        servers: [],
+        require_subdomain: true,
+    });
+    const host = renderScreen();
+
+    fireEvent.click(await screen.findByRole('button', { name: /Paper/ }));
+    const create = screen.getByRole('button', { name: 'Create server' }) as HTMLButtonElement;
+    expect(create.disabled).toBe(true);
+
+    const field = document.getElementById('srvc-subdomain')!.closest('[role="group"]') as HTMLElement;
+    fireEvent.click(within(field).getByRole('button', { name: 'Open popup' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'auto.example.com' }));
+    expect(create.disabled).toBe(false);
+
+    fireEvent.click(within(field).getByRole('button', { name: 'Open popup' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'serv.example.com' }));
+    expect(create.disabled).toBe(true);
+    host.dispose();
+});
+
+test('does not block games without eligible domains when subdomains are required', async () => {
+    vi.mocked(api.getOverview).mockResolvedValue({
+        quota: { limits: limits(2, 6144), used: limits(0, 0), remaining: limits(2, 3072) },
+        games: [
+            { ...game(1, 'Paper', 1024), domains: [{ id: 7, name: 'serv.example.com', automatic: false, max_length: 63 }] },
+            { ...game(2, 'Valheim', 1024), domains: [] },
+        ],
+        servers: [],
+        require_subdomain: true,
+    });
+    vi.mocked(api.createServer).mockResolvedValue({ identifier: 'efgh5678' });
+    const host = renderScreen();
+
+    fireEvent.click(await screen.findByRole('button', { name: /Paper/ }));
+    expect((screen.getByRole('button', { name: 'Create server' }) as HTMLButtonElement).disabled).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: /Valheim/ }));
+    expect(document.getElementById('srvc-subdomain')).toBeNull();
+    const create = screen.getByRole('button', { name: 'Create server' }) as HTMLButtonElement;
+    expect(create.disabled).toBe(false);
+
+    fireEvent.click(create);
+    await vi.waitFor(() => expect(api.createServer).toHaveBeenCalledWith({ game: 2, name: 'Valheim', memory: 1024, disk: 5120, cpu: 100, environment: { VERSION: 'latest' } }));
+    host.dispose();
+});

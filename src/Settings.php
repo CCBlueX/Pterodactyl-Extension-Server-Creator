@@ -26,6 +26,11 @@ final readonly class Settings
         return (bool) ($this->registry->get('server-creator')?->get('allow_switch') ?? true);
     }
 
+    public function requireSubdomain(): bool
+    {
+        return (bool) ($this->registry->get('server-creator')?->get('require_subdomain') ?? false);
+    }
+
     public function discordWebhook(): ?string
     {
         return $this->text('discord_webhook');

@@ -34,6 +34,10 @@ class ServerCreatorProvider extends ExtensionProvider
                 ->label('Users can delete their servers')
                 ->help('Only servers they created themselves. Deleting cannot be undone.')
                 ->field('toggle'),
+            ExtensionSettingDefinition::make('require_subdomain', 'require_subdomain', false, ['boolean'])
+                ->label('Require a subdomain when creating a server')
+                ->help('When the Subdomains extension offers domains for the chosen game, users must pick a subdomain before creating a server.')
+                ->field('toggle'),
             ExtensionSettingDefinition::make('discord_webhook', 'discord_webhook', null, ['nullable', 'string', 'max:500', 'regex:#^https://(?:(?:ptb|canary)\.)?discord(?:app)?\.com/api/webhooks/\d+/[\w-]+$#'])
                 ->label('Discord webhook')
                 ->help('Posts a message to this Discord channel webhook when users change their servers. To stop the messages, untick every event below.')

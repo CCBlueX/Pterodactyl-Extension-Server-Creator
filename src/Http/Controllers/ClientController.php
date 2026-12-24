@@ -16,10 +16,11 @@ use ServerCreator\Services\Quotas;
 use ServerCreator\Services\Roles;
 use ServerCreator\Services\ServerManager;
 use ServerCreator\Services\Subdomains;
+use ServerCreator\Settings;
 
 final class ClientController
 {
-    public function __construct(private readonly Quotas $quotas, private readonly ServerManager $manager, private readonly Subdomains $subdomains, private readonly Roles $roles) {}
+    public function __construct(private readonly Quotas $quotas, private readonly ServerManager $manager, private readonly Subdomains $subdomains, private readonly Roles $roles, private readonly Settings $settings) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -41,6 +42,7 @@ final class ClientController
                 'game' => $owned->game?->name,
             ]),
             'discord' => $this->roles->status($user),
+            'require_subdomain' => $this->settings->requireSubdomain(),
         ]);
     }
 
@@ -63,7 +65,7 @@ final class ClientController
         $subdomain = isset($data['subdomain']['domain']) ? $data['subdomain'] : null;
         $minecraft = $game->isGuided() ? $setup->validated($request, $game) : null;
 
-        if ($subdomain !== null && ($problem = $this->subdomains->problem((int) $game->egg_id, (int) $subdomain['domain'], $subdomain['name'] ?? null)) !== null) {
+        if (($problem = $this->subdomains->problem((int) $game->egg_id, $subdomain === null ? null : (int) $subdomain['domain'], $subdomain['name'] ?? null, $this->settings->requireSubdomain())) !== null) {
             throw new CreatorException($problem);
         }
 
